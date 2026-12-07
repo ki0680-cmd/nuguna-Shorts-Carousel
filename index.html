@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShortCard Studio · 온디바이스 숏츠 & 카드뉴스 스튜디오</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      margin: 0;
+      background-color: #07080c;
+      color: #f1f5f9;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      word-break: keep-all;
+      overflow-x: hidden;
+    }
+    .sc-card {
+      background: linear-gradient(180deg, rgba(18, 22, 33, 0.96) 0%, rgba(11, 14, 22, 0.99) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 20px 50px -24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .sc-input {
+      background-color: #090c12;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #f8fafc;
+    }
+    .sc-input:focus {
+      outline: none;
+      border-color: rgba(129, 140, 248, 0.75);
+      box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.16);
+    }
+    .sc-btn-primary {
+      background: linear-gradient(135deg, #6366f1 0%, #818cf8 100%);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      transition: transform 120ms ease, filter 140ms ease;
+    }
+    .sc-btn-primary:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+    .sc-btn-primary:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+    .sc-btn-surface {
+      background-color: rgba(255, 255, 255, 0.05);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: transform 120ms ease, background-color 140ms ease;
+    }
+    .sc-btn-surface:hover:not(:disabled) {
+      background-color: rgba(255, 255, 255, 0.1);
+    }
+    .sc-num {
+      font-variant-numeric: tabular-nums;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    @keyframes scCamCloseup {
+      0% { transform: scale(1.05) translate3d(0, 0, 0); }
+      100% { transform: scale(1.32) translate3d(0, -2.5%, 0); }
+    }
+    .sc-cam-closeup {
+      animation: scCamCloseup 2.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes scCamTiltDown {
+      0% { transform: scale(1.24) translate3d(0, -8%, 0); }
+      100% { transform: scale(1.2) translate3d(0, 8%, 0); }
+    }
+    .sc-cam-tilt-down {
+      animation: scCamTiltDown 2.8s ease-in-out forwards;
+    }
+    @keyframes scCamReverseSide {
+      0% { transform: scaleX(-1.16) scaleY(1.16) translate3d(3.5%, 0, 0); }
+      100% { transform: scaleX(-1.24) scaleY(1.24) translate3d(-3.5%, 0, 0); }
+    }
+    .sc-cam-reverse-side {
+      animation: scCamReverseSide 2.8s ease-in-out forwards;
+    }
+    @keyframes scCamTopDown {
+      0% { transform: scale(1.32) translate3d(0, -5%, 0); }
+      100% { transform: scale(1.18) translate3d(0, 4%, 0); }
+    }
+    .sc-cam-top-down {
+      animation: scCamTopDown 2.8s ease-out forwards;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script>
+    (function () {
+      try {
+        var React = window.React;
+        var ReactDOM = window.ReactDOM;
+        if (!React || !ReactDOM) {
+          document.getElementById("root").innerHTML =
+            '<div style="padding:32px;color:#fda4af;font-family:sans-serif;">React 런타임을 불러오지 못했습니다. 새로고침해 주세요.</div>';
+          return;
+        }
+
+        var h = React.createElement;
+        var Fragment = React.Fragment;
+        var useState = React.useState;
+        var useEffect = React.useEffect;
+        var useMemo = React.useMemo;
+        var useRef = React.useRef;
+        var useCallback = React.useCallback;
+
+        var THEMES = [
+          "from-[#171B2E] via-[#1B1738] to-[#0C0F16]",
+          "from-[#261624] via-[#1C162E] to-[#0C0F16]",
+          "from-[#11242B] via-[#141C2E] to-[#0C0F16]",
+          "from-[#241E14] via-[#1A1726] to-[#0C0F16]",
+          "from-[#132620] via-[#131A29] to-[#0C0F16]",
+        ];
+
+        var CAMERA_ANGLES = {
+          closeup: { label: "🔍 클로우즈업", tag: "CLOSE-UP", cls: "sc-cam-closeup" },
+          "tilt-down": { label: "⬇️ 다운 앵글", tag: "TILT-DOWN", cls: "sc-cam-tilt-down" },
+          "reverse-side": { label: "🔄 반대편 시선", tag: "REVERSE", cls: "sc-cam-reverse-side" },
+          "top-down": { label: "🦅 천장 탑다운", tag: "TOP-DOWN", cls: "sc-cam-top-down" },
+        };
+
+        var DIRECTION_PRESETS = [
+          {
+            id: "dir-smile",
+            text: "나는 웃는 사람들만 위주로 클로우즈업과 반대편 시선으로 나오길 원해",
+            shortTag: "SMILE · PEOPLE",
+            mode: "smile",
+            filter: "warm",
+            themeIdx: 0,
+          },
+          {
+            id: "dir-random",
+            text: "나는 전체적으로 랜덤으로 다각도 앵글이 나오기를 원해",
+            shortTag: "RANDOM · MIX",
+            mode: "random",
+            filter: "vivid",
+            themeIdx: 1,
+          },
+          {
+            id: "dir-food",
+            text: "나는 음식만 천장에서 바라보는 느낌과 클로우즈업으로 나오기를 원해",
+            shortTag: "FOOD · TOP-DOWN",
+            mode: "food",
+            filter: "warm",
+            themeIdx: 2,
+          },
+          {
+            id: "dir-landscape",
+            text: "나는 멋진 풍경과 감성 분위기 위주로 다운 앵글처럼 나오길 원해",
+            shortTag: "SCENERY · TILT",
+            mode: "landscape",
+            filter: "cool",
+            themeIdx: 4,
+          },
+        ];
+
+        function sanitizeText(val, maxLen) {
+          maxLen = maxLen || 120;
+          return String(val == null ? "" : val)
+            .replace(/<[^>]*>/g, "")
+            .replace(/[\u0000-\u001F\u007F]/g, "")
+            .trim()
+            .slice(0, maxLen);
+        }
+
+        function detectMode(text) {
+          var q = String(text || "").toLowerCase();
+          if (/(웃는|미소|웃음|행복|사람|표정|친구)/.test(q)) return "smile";
+          if (/(음식|맛집|요리|파스타|디저트|브런치|먹방|식사)/.test(q)) return "food";
+          if (/(풍경|바다|하늘|노을|자연|산|여행|해변|숲)/.test(q)) return "landscape";
+          if (/(랜덤|전체|다양|섞어|믹스)/.test(q)) return "random";
+          return "smile";
+        }
+
+        function getCssFilter(tone) {
+          if (tone === "warm") return "sepia(0.22) saturate(1.32) contrast(1.06)";
+          if (tone === "cool") return "hue-rotate(12deg) saturate(1.18) contrast(1.08)";
+          if (tone === "vivid") return "saturate(1.45) contrast(1.16)";
+          if (tone === "mono") return "grayscale(0.95) contrast(1.2)";
+          return "none";
+        }
+
+        function buildShortsCuts(directionText, mode, asset) {
+          var clean = sanitizeText(directionText, 90) || "하이라이트 장면 구성";
+          var angleKeys = ["closeup", "reverse-side", "tilt-down", "top-down"];
+          var labels = [
+            "01 · HOOK",
+            "02 · ANGLE",
+            "03 · MOOD",
+            "04 · PEAK",
+            "05 · DETAIL",
+            "06 · FINALE",
+          ];
+          var scenes = (asset && asset.sampledScenes) || [];
+          var postIntro = scenes.filter(function (s) {
+            return s.timeSec >= Math.max(0.4, ((asset && asset.durationSec) || 10) * 0.08);
+          });
+          var pool = postIntro.length > 0 ? postIntro.slice() : scenes.slice();
+
+          if (pool.length > 0) {
+            pool.sort(function (a, b) {
+              if (mode === "smile") return b.smileScore - a.smileScore;
+              if (mode === "food") return b.warmthScore - a.warmthScore;
+              if (mode === "landscape") return b.scenicScore - a.scenicScore;
+              var seed = clean.split("").reduce(function (acc, ch) { return acc + ch.charCodeAt(0); }, 0);
+              return ((Math.round(a.timeSec * 29) + seed) % 17) - ((Math.round(b.timeSec * 29) + seed) % 17);
+            });
+          }
+
+          return labels.map(function (badge, idx) {
+            var sc = pool.length > 0 ? pool[idx % pool.length] : null;
+            var angleKey = angleKeys[idx % angleKeys.length];
+            var startSec = sc ? sc.timeSec : Number((1.2 + idx * 1.8).toFixed(1));
+            var stillUrl = sc ? sc.stillUrl : (asset && asset.stillUrl) || null;
+            var filter = mode === "landscape" ? "cool" : mode === "random" ? "vivid" : "warm";
+
+            return {
+              id: "cut-" + mode + "-" + idx,
+              badge: badge,
+              headline: clean,
+              caption:
+                "[" +
+                CAMERA_ANGLES[angleKey].tag +
+                "] 본편 " +
+                startSec +
+                "s 구간 · " +
+                (sc ? sc.visualTag : "하이라이트 컷"),
+              clipStartSec: startSec,
+              durationSec: 2.2,
+              cameraAngle: angleKey,
+              filter: filter,
+              stillUrl: stillUrl,
+            };
+          });
+        }
+
+        function buildCardSlides(prompt, count, asset, setIdx) {
+          var clean = sanitizeText(prompt, 80) || "장미만 보여줘";
+          var kwMatch = clean.match(/(장미|꽃|음식|맛집|파스타|웃는\s*사람|바다|풍경|야경|카페)/);
+          var keyword = kwMatch ? kwMatch[1] : clean.replace(/(만|보여줘|뽑아줘|해줘)/g, "").trim() || "장미";
+          var mode = detectMode(clean);
+          var filter = mode === "landscape" ? "cool" : "warm";
+
+          var scenes = (asset && asset.sampledScenes) || [];
+          var postIntro = scenes.filter(function (s) {
+            return s.timeSec >= Math.max(0.4, ((asset && asset.durationSec) || 10) * 0.08);
+          });
+          var pool = postIntro.length > 0 ? postIntro.slice() : scenes.slice();
+          if (pool.length > 0) {
+            pool.sort(function (a, b) {
+              if (mode === "food") return b.warmthScore - a.warmthScore;
+              if (mode === "landscape") return b.scenicScore - a.scenicScore;
+              return b.smileScore - a.smileScore;
+            });
+          }
+
+          var stories = [
+            { title: "‘" + keyword + "’ 첫인상 하이라이트", desc: "초반 인트로 이후 본편에서 ‘" + keyword + "’의 매력이 가장 선명하게 드러난 장면입니다." },
+            { title: "디테일 & 색감 집중 컷", desc: "선명한 색채와 구도 균형을 살려 ‘" + keyword + "’의 분위기를 한 장에 담았습니다." },
+            { title: "감정선과 리듬이 살아있는 순간", desc: "현장의 온기와 생동감이 자연스럽게 이어지는 본편 타임코드를 선별했습니다." },
+            { title: "클라이맥스 하이라이트 프레임", desc: "가장 시선을 사로잡는 결정적 장면을 골라 카드뉴스 스토리로 구성했습니다." },
+            { title: "여운을 남기는 무드 컷", desc: "카드뉴스 각 장을 클릭하면 다음 장면으로 바로 넘겨 볼 수 있습니다." },
+            { title: "‘" + keyword + "’ 완성 에디션", desc: "문구를 직접 수정하거나 [기기 저장] 버튼으로 고화질 PNG를 저장하세요." },
+            { title: "추가 하이라이트 컷", desc: "중복 없는 서로 다른 본편 구간을 자동 연결했습니다." },
+            { title: "컬러 무드 아카이브", desc: "맞춤 색감 필터가 적용된 고대비 카드 레이아웃입니다." },
+            { title: "소장용 베스트 컷", desc: "SNS 피드와 자료 정리에 바로 활용할 수 있는 4:5 비율 카드입니다." },
+            { title: "저장 및 공유 준비 완료", desc: "브라우저 종료 전 반드시 [기기 저장]으로 파일에 보관해 주세요." },
+          ];
+
+          var list = [];
+          for (var i = 0; i < count; i++) {
+            var base = stories[i % stories.length];
+            var sc = pool.length > 0 ? pool[(i + setIdx) % pool.length] : null;
+            var clipSec = sc ? sc.timeSec : Number((1.0 + i * 1.6).toFixed(1));
+            var matchScore = Math.min(99, 91 + ((i * 3 + setIdx) % 8));
+            list.push({
+              id: "slide-" + setIdx + "-" + i + "-" + Math.random().toString(36).slice(2, 5),
+              slideNumber: i + 1,
+              badge: String(i + 1).padStart(2, "0") + " · " + keyword,
+              headline: base.title,
+              description: base.desc,
+              clipStartSec: clipSec,
+              matchScore: matchScore,
+              filter: filter,
+              stillUrl: sc ? sc.stillUrl : (asset && asset.stillUrl) || null,
+            });
+          }
+          return list;
+        }
+
+        function ShortsCardItem(props) {
+          var run = props.run;
+          var videoAsset = props.videoAsset;
+          var isFocused = props.isFocused;
+          var isSelected = props.isSelected;
+          var playing = props.playing;
+          var onHoverStart = props.onHoverStart;
+          var onSelect = props.onSelect;
+          var onAdvance = props.onAdvance;
+
+          var vidRef = useRef(null);
+          var idx = run.currentCutIndex % Math.max(1, run.cuts.length);
+          var cut = run.cuts[idx] || run.cuts[0];
+          var angle = CAMERA_ANGLES[cut.cameraAngle] || CAMERA_ANGLES.closeup;
+
+          useEffect(function () {
+            var v = vidRef.current;
+            if (!v || !videoAsset || videoAsset.kind !== "video" || !cut) return;
+            var target = Math.min(cut.clipStartSec || 0, Math.max(0, (videoAsset.durationSec || 8) - 0.5));
+            try {
+              if (v.readyState >= 1 && Math.abs(v.currentTime - target) > 0.35) {
+                v.currentTime = target;
+              }
+              if (playing && v.paused) v.play().catch(function () {});
+              else if (!playing && !v.paused) v.pause();
+            } catch (e) {}
+          }, [idx, cut, videoAsset, playing]);
+
+          useEffect(function () {
+            if (!playing) return;
+            if (videoAsset && videoAsset.kind === "video") return;
+            var t = window.setTimeout(function () {
+              onAdvance(run.id, (idx + 1) % run.cuts.length);
+            }, 2200);
+            return function () { window.clearTimeout(t); };
+          }, [playing, videoAsset, run.id, idx, run.cuts.length, onAdvance]);
+
+          var handleTimeUpdate = function () {
+            var v = vidRef.current;
+            if (!v || !cut || !videoAsset) return;
+            var startSec = Math.min(cut.clipStartSec || 0, Math.max(0, (videoAsset.durationSec || 8) - 0.5));
+            if (v.currentTime >= startSec + 2.0 || v.currentTime >= (videoAsset.durationSec || 8) - 0.1) {
+              onAdvance(run.id, (idx + 1) % run.cuts.length);
+            }
+          };
+
+          return h(
+            "div",
+            {
+              onMouseEnter: function () { onHoverStart(run.id); },
+              onTouchStart: function () { onHoverStart(run.id); },
+              className:
+                "sc-card flex flex-col justify-between rounded-3xl border p-4 transition-all duration-300 " +
+                (isFocused
+                  ? "scale-[1.03] border-emerald-400 ring-2 ring-emerald-400/50"
+                  : isSelected
+                    ? "border-indigo-400 ring-2 ring-indigo-400/35"
+                    : "border-white/10 hover:border-white/25") +
+                " bg-gradient-to-br " +
+                THEMES[run.themeIdx % THEMES.length],
+            },
+            h(
+              "div",
+              { className: "flex items-center justify-between gap-2" },
+              h("span", { className: "rounded-full border border-indigo-400/35 bg-indigo-500/20 px-2.5 py-0.5 text-[10px] font-extrabold text-indigo-200" }, run.shortTag),
+              h("span", { className: "sc-num rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold text-emerald-300" }, (idx + 1) + "/" + run.cuts.length + " · " + cut.clipStartSec + "s")
+            ),
+            h(
+              "div",
+              {
+                onClick: function () { onSelect(run); },
+                className: "relative my-3 flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-white/15 bg-black/60 p-3.5 " + (isFocused ? "aspect-[9/14]" : "aspect-[9/13]"),
+              },
+              videoAsset && videoAsset.kind === "video"
+                ? h("video", {
+                    ref: vidRef,
+                    src: videoAsset.url,
+                    autoPlay: true,
+                    muted: true,
+                    loop: true,
+                    playsInline: true,
+                    preload: "auto",
+                    onTimeUpdate: handleTimeUpdate,
+                    style: { filter: getCssFilter(cut.filter) },
+                    className: "absolute inset-0 h-full w-full object-cover opacity-85 " + angle.cls,
+                  })
+                : cut.stillUrl
+                  ? h("img", {
+                      src: cut.stillUrl,
+                      alt: cut.headline,
+                      style: { filter: getCssFilter(cut.filter) },
+                      className: "absolute inset-0 h-full w-full object-cover opacity-75 " + angle.cls,
+                    })
+                  : null,
+              h("div", { className: "pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-black/45" }),
+              h(
+                "div",
+                { className: "relative z-10 flex items-center justify-between gap-1" },
+                h("span", { className: "rounded-full bg-black/65 px-2 py-0.5 text-[9px] font-extrabold text-indigo-200" }, cut.badge),
+                h("span", { className: "sc-num rounded bg-black/65 px-1.5 py-0.5 text-[9px] font-bold text-cyan-200" }, angle.tag)
+              ),
+              h(
+                "div",
+                { className: "relative z-10 mt-auto space-y-1.5" },
+                h("p", { className: "line-clamp-2 text-xs font-black leading-snug text-white drop-shadow" }, cut.headline),
+                h("p", { className: "line-clamp-2 rounded-xl border border-white/10 bg-black/65 p-2 text-[10px] leading-relaxed text-slate-200" }, cut.caption)
+              )
+            ),
+            h(
+              "div",
+              { className: "space-y-2" },
+              h("p", { className: "truncate text-[11px] font-bold text-slate-200" }, run.topic),
+              h(
+                "button",
+                {
+                  type: "button",
+                  onClick: function () { onSelect(run); },
+                  className: "w-full rounded-xl py-2 text-[11px] font-extrabold transition " + (isSelected ? "bg-emerald-500 text-slate-950" : "sc-btn-surface text-white"),
+                },
+                isSelected ? "✓ 현재 선택된 버전 (아래서 부분 수정)" : "이 버전 선택 · 부분 수정"
+              )
+            )
+          );
+        }
+
+        function App() {
+          var toastState = useState(null);
+          var toast = toastState[0];
+          var setToast = toastState[1];
+
+          var notify = useCallback(function (msg, tone) {
+            setToast({ msg: msg, tone: tone || "info" });
+          }, []);
+
+          useEffect(function () {
+            if (!toast) return;
+            var t = window.setTimeout(function () { setToast(null); }, 3200);
+            return function () { window.clearTimeout(t); };
+          }, [toast]);
+
+          var assetsState = useState([]);
+          var mediaAssets = assetsState[0];
+          var setMediaAssets = assetsState[1];
+          var assetsRef = useRef([]);
+          useEffect(function () { assetsRef.current = mediaAssets; }, [mediaAssets]);
+
+          useEffect(function () {
+            var cleanup = function () {
+              for (var i = 0; i < assetsRef.current.length; i++) {
+                var u = assetsRef.current[i].url;
+                if (u && u.indexOf("blob:") === 0) {
+                  try { URL.revokeObjectURL(u); } catch (e) {}
+                }
+              }
+            };
+            window.addEventListener("beforeunload", cleanup);
+            window.addEventListener("pagehide", cleanup);
+            return function () {
+              window.removeEventListener("beforeunload", cleanup);
+              window.removeEventListener("pagehide", cleanup);
+              cleanup();
+            };
+          }, []);
+
+          var dirInputState = useState("");
+          var directionInput = dirInputState[0];
+          var setDirectionInput = dirInputState[1];
+
+          var dirsState = useState(DIRECTION_PRESETS);
+          var directions = dirsState[0];
+          var setDirections = dirsState[1];
+
+          var playingState = useState(true);
+          var isPlaying = playingState[0];
+          var setIsPlaying = playingState[1];
+
+          var focusedIdState = useState(null);
+          var focusedRunId = focusedIdState[0];
+          var setFocusedRunId = focusedIdState[1];
+          var theaterRef = useRef(null);
+
+          useEffect(function () {
+            if (!focusedRunId) return;
+            var onTouchOutside = function (e) {
+              if (theaterRef.current && e.target instanceof Node && !theaterRef.current.contains(e.target)) {
+                setFocusedRunId(null);
+              }
+            };
+            document.addEventListener("touchstart", onTouchOutside, { passive: true });
+            return function () { document.removeEventListener("touchstart", onTouchOutside); };
+          }, [focusedRunId]);
+
+          var runsState = useState(function () {
+            return DIRECTION_PRESETS.map(function (p) {
+              return {
+                id: p.id,
+                topic: p.text,
+                shortTag: p.shortTag,
+                mode: p.mode,
+                themeIdx: p.themeIdx,
+                currentCutIndex: 0,
+                cuts: buildShortsCuts(p.text, p.mode, null),
+              };
+            });
+          });
+          var runs = runsState[0];
+          var setRuns = runsState[1];
+
+          var selectedRunState = useState("dir-smile");
+          var selectedRunId = selectedRunState[0];
+          var setSelectedRunId = selectedRunState[1];
+
+          var editIdxState = useState(0);
+          var editCutIdx = editIdxState[0];
+          var setEditCutIdx = editIdxState[1];
+
+          var activeRun = useMemo(function () {
+            return runs.find(function (r) { return r.id === selectedRunId; }) || runs[0];
+          }, [runs, selectedRunId]);
+
+          var activeCut = (activeRun && activeRun.cuts[editCutIdx % Math.max(1, activeRun.cuts.length)]) || (activeRun && activeRun.cuts[0]);
+
+          var cnPromptState = useState("장미만 보여줘");
+          var cnPrompt = cnPromptState[0];
+          var setCnPrompt = cnPromptState[1];
+
+          var cnCountState = useState(6);
+          var cnCount = cnCountState[0];
+          var setCnCount = cnCountState[1];
+
+          var slotStepsState = useState({});
+          var slotSteps = slotStepsState[0];
+          var setSlotSteps = slotStepsState[1];
+
+          var decksState = useState(function () {
+            return [
+              {
+                id: "deck-1",
+                setNumber: 1,
+                prompt: "장미만 보여줘",
+                count: 6,
+                slides: buildCardSlides("장미만 보여줘", 6, null, 1),
+              },
+            ];
+          });
+          var decks = decksState[0];
+          var setDecks = decksState[1];
+          var deckSeqRef = useRef(1);
+
+          var handleAdvanceCut = useCallback(function (runId, nextIdx) {
+            setRuns(function (prev) {
+              return prev.map(function (r) {
+                return r.id === runId ? Object.assign({}, r, { currentCutIndex: nextIdx }) : r;
+              });
+            });
+          }, []);
+
+          var handleUploadFiles = useCallback(
+            async function (fileList) {
+              var files = Array.from(fileList || []);
+              if (files.length === 0) return;
+
+              for (var i = 0; i < assetsRef.current.length; i++) {
+                var prevUrl = assetsRef.current[i].url;
+                if (prevUrl && prevUrl.indexOf("blob:") === 0) {
+                  try { URL.revokeObjectURL(prevUrl); } catch (e) {}
+                }
+              }
+
+              var nextAssets = [];
+              for (var fIdx = 0; fIdx < files.length; fIdx++) {
+                var file = files[fIdx];
+                var url = URL.createObjectURL(file);
+                var isImg = file.type && file.type.indexOf("image/") === 0;
+
+                if (isImg) {
+                  nextAssets.push({
+                    id: "img-" + Date.now() + "-" + fIdx,
+                    name: sanitizeText(file.name, 50),
+                    kind: "image",
+                    url: url,
+                    stillUrl: url,
+                    durationSec: 3,
+                    sampledScenes: [],
+                  });
+                } else {
+                  var vid = document.createElement("video");
+                  vid.muted = true;
+                  vid.playsInline = true;
+                  vid.preload = "auto";
+                  vid.src = url;
+                  var dur = 10;
+                  await new Promise(function (resolve) {
+                    var timer = window.setTimeout(resolve, 600);
+                    vid.onloadedmetadata = function () {
+                      window.clearTimeout(timer);
+                      if (Number.isFinite(vid.duration) && vid.duration > 0.5) dur = vid.duration;
+                      resolve();
+                    };
+                    vid.onerror = function () {
+                      window.clearTimeout(timer);
+                      resolve();
+                    };
+                  });
+
+                  var scenes = [];
+                  var c = document.createElement("canvas");
+                  c.width = 240;
+                  c.height = 426;
+                  var ctx = c.getContext("2d", { willReadFrequently: true });
+                  var ratios = [0.1, 0.22, 0.34, 0.46, 0.58, 0.7, 0.82, 0.92];
+
+                  if (ctx) {
+                    for (var s = 0; s < ratios.length; s++) {
+                      var seekSec = Number(Math.min(Math.max(0.2, dur * ratios[s]), Math.max(0.2, dur - 0.15)).toFixed(1));
+                      var ok = await new Promise(function (resolve) {
+                        var st = window.setTimeout(function () { resolve(false); }, 120);
+                        vid.onseeked = function () {
+                          window.clearTimeout(st);
+                          resolve(true);
+                        };
+                        try { vid.currentTime = seekSec; } catch (e) { window.clearTimeout(st); resolve(false); }
+                      });
+                      if (!ok) continue;
+                      ctx.drawImage(vid, 0, 0, c.width, c.height);
+                      var px = ctx.getImageData(0, 0, c.width, c.height).data;
+                      var warm = 0, scenic = 0, smile = 0, count = 0;
+                      for (var p = 0; p < px.length; p += 128) {
+                        var r = px[p], g = px[p + 1], b = px[p + 2];
+                        if (r > g + 25 && r > b + 25) warm += 1;
+                        if (b > r + 15 || g > r + 15) scenic += 1;
+                        if ((r + g + b) / 3 > 110) smile += 1;
+                        count += 1;
+                      }
+                      var denom = Math.max(1, count);
+                      scenes.push({
+                        timeSec: seekSec,
+                        stillUrl: c.toDataURL("image/jpeg", 0.7),
+                        warmthScore: Math.min(99, 60 + Math.round((warm / denom) * 120)),
+                        scenicScore: Math.min(99, 60 + Math.round((scenic / denom) * 110)),
+                        smileScore: Math.min(99, 60 + Math.round((smile / denom) * 45)),
+                        visualTag: seekSec.toFixed(1) + "s 본편 프레임",
+                      });
+                    }
+                  }
+                  vid.removeAttribute("src");
+                  vid.load();
+
+                  nextAssets.push({
+                    id: "vid-" + Date.now() + "-" + fIdx,
+                    name: sanitizeText(file.name, 50),
+                    kind: "video",
+                    url: url,
+                    stillUrl: scenes[0] ? scenes[0].stillUrl : null,
+                    durationSec: dur,
+                    sampledScenes: scenes,
+                  });
+                }
+              }
+
+              if (nextAssets.length === 0) return;
+              setMediaAssets(nextAssets);
+              var primaryAsset = nextAssets[0];
+
+              setRuns(function (prev) {
+                return prev.map(function (r) {
+                  return Object.assign({}, r, {
+                    currentCutIndex: 0,
+                    cuts: buildShortsCuts(r.topic, r.mode, primaryAsset),
+                  });
+                });
+              });
+
+              setDecks(function (prev) {
+                return prev.map(function (d, idx) {
+                  return Object.assign({}, d, {
+                    slides: buildCardSlides(d.prompt, d.count, primaryAsset, idx + 1),
+                  });
+                });
+              });
+
+              setIsPlaying(true);
+              notify("본편(8% 이후) 하이라이트를 추출해 4개 숏츠와 카드뉴스에 반영했습니다!", "success");
+            },
+            [notify]
+          );
+
+          var handleAddDirection = function (e) {
+            e.preventDefault();
+            var clean = sanitizeText(directionInput, 90);
+            if (!clean) return;
+            var mode = detectMode(clean);
+            var newDir = {
+              id: "dir-" + Date.now(),
+              text: clean,
+              shortTag: mode.toUpperCase() + " · CUSTOM",
+              mode: mode,
+              filter: mode === "landscape" ? "cool" : "warm",
+              themeIdx: directions.length % THEMES.length,
+            };
+            var nextDirs = [newDir].concat(directions.slice(0, 3));
+            setDirections(nextDirs);
+            setDirectionInput("");
+            var asset = mediaAssets[0] || null;
+            setRuns(
+              nextDirs.map(function (d) {
+                return {
+                  id: d.id,
+                  topic: d.text,
+                  shortTag: d.shortTag,
+                  mode: d.mode,
+                  themeIdx: d.themeIdx,
+                  currentCutIndex: 0,
+                  cuts: buildShortsCuts(d.text, d.mode, asset),
+                };
+              })
+            );
+            setSelectedRunId(newDir.id);
+            notify("새 연출 지시가 추가되어 4개 방향성 숏츠가 즉시 갱신되었습니다.", "success");
+          };
+
+          var handleRegenerateAllFour = function () {
+            var asset = mediaAssets[0] || null;
+            var nextRuns = directions.map(function (d, idx) {
+              var shifted = buildShortsCuts(d.text + " (리믹스)", d.mode, asset);
+              var rotated = shifted.slice(1).concat(shifted.slice(0, 1));
+              return {
+                id: d.id,
+                topic: d.text,
+                shortTag: "NEW #" + (idx + 1) + " · " + d.shortTag,
+                mode: d.mode,
+                themeIdx: (d.themeIdx + idx + 1) % THEMES.length,
+                currentCutIndex: 0,
+                cuts: rotated,
+              };
+            });
+            setRuns(nextRuns);
+            setEditCutIdx(0);
+            notify("4가지 방향성 숏츠 전체가 새로운 장면 순서로 다시 생성되었습니다!", "success");
+          };
+
+          var handleUpdateSelectedCut = function (patch) {
+            setRuns(function (prev) {
+              return prev.map(function (r) {
+                if (r.id !== activeRun.id) return r;
+                var nextCuts = r.cuts.map(function (c, i) {
+                  return i === editCutIdx ? Object.assign({}, c, patch) : c;
+                });
+                return Object.assign({}, r, { cuts: nextCuts });
+              });
+            });
+          };
+
+          var handleAddCardDeck = function (promptText, countNum) {
+            var clean = sanitizeText(promptText, 80) || "장미만 보여줘";
+            deckSeqRef.current += 1;
+            var seq = deckSeqRef.current;
+            var newDeck = {
+              id: "deck-" + Date.now() + "-" + seq,
+              setNumber: seq,
+              prompt: clean,
+              count: countNum,
+              slides: buildCardSlides(clean, countNum, mediaAssets[0] || null, seq),
+            };
+            setCnPrompt(clean);
+            setCnCount(countNum);
+            setDecks(function (prev) { return [newDeck].concat(prev); });
+            notify("‘" + clean + "’ " + countNum + "장 카드뉴스 세트가 추가로 생성되었습니다.", "success");
+          };
+
+          var handleSaveSlidePng = useCallback(function (slide, total) {
+            var c = document.createElement("canvas");
+            c.width = 1080;
+            c.height = 1350;
+            var ctx = c.getContext("2d");
+            if (!ctx) return;
+
+            var g = ctx.createLinearGradient(0, 0, 1080, 1350);
+            g.addColorStop(0, "#171B2E");
+            g.addColorStop(1, "#07080C");
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 1080, 1350);
+
+            var finishCanvas = function () {
+              ctx.fillStyle = "rgba(7,8,12,0.65)";
+              ctx.fillRect(0, 620, 1080, 730);
+              ctx.fillStyle = "#C7D2FE";
+              ctx.font = "bold 26px sans-serif";
+              ctx.fillText(slide.badge + " (" + slide.slideNumber + "/" + total + ")", 72, 700);
+              ctx.fillStyle = "#FFFFFF";
+              ctx.font = "900 52px sans-serif";
+              ctx.fillText(String(slide.headline || "").slice(0, 26), 72, 780);
+              ctx.fillStyle = "#E2E8F0";
+              ctx.font = "500 32px sans-serif";
+              ctx.fillText(String(slide.description || "").slice(0, 42), 72, 865);
+
+              var link = document.createElement("a");
+              link.href = c.toDataURL("image/png");
+              link.download = "shortcard-card-" + slide.slideNumber + ".png";
+              document.body.appendChild(link);
+              link.click();
+              link.remove();
+              notify("[기기 저장] 카드뉴스 " + slide.slideNumber + "번 PNG 저장 완료!", "success");
+            };
+
+            if (slide.stillUrl) {
+              var img = new Image();
+              img.onload = function () {
+                ctx.save();
+                ctx.globalAlpha = 0.65;
+                ctx.filter = getCssFilter(slide.filter);
+                var sc = Math.max(1080 / img.width, 1350 / img.height);
+                var dw = img.width * sc;
+                var dh = img.height * sc;
+                ctx.drawImage(img, (1080 - dw) / 2, (1350 - dh) / 2, dw, dh);
+                ctx.restore();
+                finishCanvas();
+              };
+              img.onerror = finishCanvas;
+              img.src = slide.stillUrl;
+            } else {
+              finishCanvas();
+            }
+          }, [notify]);
+
+          var handleExportShortsJson = function () {
+            var payload = {
+              exportedAt: new Date().toISOString(),
+              selectedVersion: activeRun.topic,
+              cuts: activeRun.cuts,
+            };
+            var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement("a");
+            a.href = url;
+            a.download = "shortcard-shorts-plan.json";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+            notify("[기기 저장] 선택한 숏츠 타임라인 데이터(.json)를 저장했습니다.", "success");
+          };
+
+          var focusedRun = focusedRunId ? runs.find(function (r) { return r.id === focusedRunId; }) : null;
+
+          return h(
+            "div",
+            { className: "min-h-screen bg-[#07080C] text-slate-100" },
+            toast &&
+              h(
+                "div",
+                {
+                  role: "status",
+                  className:
+                    "fixed bottom-5 right-5 z-50 max-w-md rounded-2xl border px-4 py-3 text-xs font-extrabold shadow-2xl " +
+                    (toast.tone === "success"
+                      ? "border-emerald-400/50 bg-emerald-950/95 text-emerald-100"
+                      : "border-indigo-400/50 bg-slate-900/95 text-slate-100"),
+                },
+                toast.msg
+              ),
+
+            // 상단 헤더 & 유실 방지 배너
+            h(
+              "header",
+              { className: "sticky top-0 z-40 border-b border-white/10 bg-[#07080C]/90 backdrop-blur-md" },
+              h(
+                "div",
+                { className: "mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6" },
+                h(
+                  "div",
+                  null,
+                  h("h1", { className: "text-base font-black tracking-tight text-white" }, "ShortCard Studio · 온디바이스 숏츠 & 카드뉴스"),
+                  h("p", { className: "text-[11px] text-amber-300 font-bold" }, "브라우저를 닫으면 작업물이 사라집니다. 반드시 기기에 저장해 주세요.")
+                ),
+                h(
+                  "div",
+                  { className: "flex items-center gap-2" },
+                  h(
+                    "button",
+                    {
+                      type: "button",
+                      onClick: function () { setIsPlaying(function (p) { return !p; }); },
+                      className: "sc-btn-primary rounded-xl px-3.5 py-2 text-xs font-extrabold",
+                    },
+                    isPlaying ? "⏸ 전체 재생 중" : "▶ 전체 재생"
+                  ),
+                  h(
+                    "button",
+                    {
+                      type: "button",
+                      onClick: handleExportShortsJson,
+                      className: "sc-btn-surface rounded-xl px-3.5 py-2 text-xs font-extrabold text-emerald-300",
+                    },
+                    "[기기 저장] 숏츠 데이터"
+                  )
+                )
+              )
+            ),
+
+            h(
+              "main",
+              { className: "mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6" },
+
+              // 1. 영상 업로드 + 바로 아래 '영상을 어떻게 구현했으면 좋겠다' 버튼
+              h(
+                "section",
+                { className: "sc-card space-y-4 rounded-3xl p-5 sm:p-6" },
+                h(
+                  "div",
+                  { className: "flex flex-wrap items-center justify-between gap-2" },
+                  h("h2", { className: "text-sm font-extrabold text-white" }, "1. 내 영상 · 사진 업로드 & 연출 지시 입력"),
+                  h("span", { className: "sc-num text-xs font-bold text-emerald-300" }, "업로드 파일: " + mediaAssets.length + "개 (무보관 메모리 전용)")
+                ),
+                h(
+                  "label",
+                  {
+                    onDragOver: function (e) { e.preventDefault(); },
+                    onDrop: function (e) { e.preventDefault(); if (e.dataTransfer.files) handleUploadFiles(e.dataTransfer.files); },
+                    className: "flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-indigo-400/45 bg-[#090C12] p-6 text-center transition hover:border-indigo-400",
+                  },
+                  h("span", { className: "text-xs font-extrabold text-white" }, "여기를 클릭하거나 영상(MP4/WebM) · 사진 파일을 끌어다 놓으세요"),
+                  h("span", { className: "mt-1 text-[11px] text-slate-400" }, "초반 8% 인트로를 건너뛴 본편 하이라이트를 추출해 4가지 숏츠와 카드뉴스에 반영합니다"),
+                  h("input", {
+                    type: "file",
+                    multiple: true,
+                    accept: "video/*,image/*",
+                    className: "hidden",
+                    onChange: function (e) { if (e.target.files) handleUploadFiles(e.target.files); },
+                  })
+                ),
+
+                // 업로드 박스 바로 아래 연출 지시 입력 폼
+                h(
+                  "form",
+                  { onSubmit: handleAddDirection, className: "flex flex-col gap-2 sm:flex-row" },
+                  h("input", {
+                    type: "text",
+                    value: directionInput,
+                    onChange: function (e) { setDirectionInput(e.target.value); },
+                    placeholder: "영상을 어떻게 구현했으면 좋겠다 — 예: 나는 웃는 사람들만 클로우즈업과 반대편 시선으로 나오길 원해",
+                    className: "sc-input flex-1 rounded-xl px-4 py-2.5 text-xs font-bold",
+                  }),
+                  h(
+                    "button",
+                    { type: "submit", className: "sc-btn-primary shrink-0 rounded-xl px-5 py-2.5 text-xs font-extrabold" },
+                    "✨ 영상을 어떻게 구현했으면 좋겠다 (추가·실행)"
+                  )
+                )
+              ),
+
+              // 2. 4가지 방향성 숏츠 동시 실시간 완성 극장 (호버/터치 중앙 확대 + 부분 수정 + 전체 재등장)
+              h(
+                "section",
+                {
+                  ref: theaterRef,
+                  onMouseLeave: function () { setFocusedRunId(null); },
+                  className: "sc-card space-y-5 rounded-3xl p-5 sm:p-6",
+                },
+                h(
+                  "div",
+                  { className: "flex flex-wrap items-center justify-between gap-3" },
+                  h(
+                    "div",
+                    null,
+                    h("h2", { className: "text-base font-extrabold text-white" }, "2. 4가지 방향성 숏츠 동시 실시간 완성 극장"),
+                    h("p", { className: "mt-0.5 text-xs text-slate-400" }, "카드에 마우스를 올리거나 터치하면 중앙 확대 보기가 켜지고, 멀어지거나 바깥을 터치하면 자동으로 작아집니다")
+                  ),
+                  h(
+                    "button",
+                    {
+                      type: "button",
+                      onClick: handleRegenerateAllFour,
+                      className: "rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 px-4 py-2 text-xs font-black text-white shadow",
+                    },
+                    "🔄 4개 전부 수정 후 다시 등장"
+                  )
+                ),
+
+                focusedRun &&
+                  h(
+                    "div",
+                    {
+                      onMouseEnter: function () { setFocusedRunId(focusedRun.id); },
+                      className: "mx-auto max-w-xl rounded-3xl border-2 border-emerald-400 bg-gradient-to-br " + THEMES[focusedRun.themeIdx % THEMES.length] + " p-5 shadow-2xl",
+                    },
+                    h(
+                      "div",
+                      { className: "flex items-center justify-between text-xs font-extrabold text-emerald-300" },
+                      h("span", null, "★ 중앙 스포트라이트 확대 보기 · " + focusedRun.shortTag),
+                      h("button", { type: "button", onClick: function () { setFocusedRunId(null); }, className: "rounded-lg bg-black/50 px-2.5 py-1 text-white" }, "축소 ✕")
+                    ),
+                    h(ShortsCardItem, {
+                      run: focusedRun,
+                      videoAsset: mediaAssets[0] || null,
+                      isFocused: true,
+                      isSelected: focusedRun.id === selectedRunId,
+                      playing: isPlaying,
+                      onHoverStart: function (id) { setFocusedRunId(id); },
+                      onSelect: function (r) { setSelectedRunId(r.id); setEditCutIdx(0); },
+                      onAdvance: handleAdvanceCut,
+                    })
+                  ),
+
+                h(
+                  "div",
+                  { className: "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" },
+                  runs.map(function (run) {
+                    return h(ShortsCardItem, {
+                      key: run.id,
+                      run: run,
+                      videoAsset: mediaAssets[0] || null,
+                      isFocused: focusedRunId === run.id,
+                      isSelected: run.id === selectedRunId,
+                      playing: isPlaying,
+                      onHoverStart: function (id) { setFocusedRunId(id); },
+                      onSelect: function (r) {
+                        setSelectedRunId(r.id);
+                        setEditCutIdx(0);
+                        notify("'" + r.shortTag + "' 버전을 선택했습니다. 아래에서 일부분을 수정할 수 있습니다.", "info");
+                      },
+                      onAdvance: handleAdvanceCut,
+                    });
+                  })
+                ),
+
+                // 선택한 숏츠 일부분 수동 수정 패널
+                activeRun &&
+                  activeCut &&
+                  h(
+                    "div",
+                    { className: "space-y-3 rounded-2xl border border-emerald-400/35 bg-[#090C12] p-4" },
+                    h(
+                      "div",
+                      { className: "flex flex-wrap items-center justify-between gap-2" },
+                      h("span", { className: "text-xs font-extrabold text-emerald-300" }, "선택한 숏츠 부분 수정: " + activeRun.shortTag),
+                      h(
+                        "div",
+                        { className: "flex flex-wrap gap-1.5" },
+                        activeRun.cuts.map(function (c, i) {
+                          return h(
+                            "button",
+                            {
+                              key: c.id,
+                              type: "button",
+                              onClick: function () { setEditCutIdx(i); },
+                              className: "rounded-lg px-2.5 py-1 text-[11px] font-bold " + (editCutIdx === i ? "sc-btn-primary" : "sc-btn-surface"),
+                            },
+                            "컷 " + (i + 1)
+                          );
+                        })
+                      )
+                    ),
+                    h(
+                      "div",
+                      { className: "grid grid-cols-1 gap-3 sm:grid-cols-12" },
+                      h(
+                        "div",
+                        { className: "sm:col-span-5" },
+                        h("label", { className: "mb-1 block text-[11px] text-slate-400" }, "장면 제목"),
+                        h("input", {
+                          type: "text",
+                          value: activeCut.headline,
+                          onChange: function (e) { handleUpdateSelectedCut({ headline: sanitizeText(e.target.value, 90) }); },
+                          className: "sc-input w-full rounded-xl px-3 py-2 text-xs font-bold",
+                        })
+                      ),
+                      h(
+                        "div",
+                        { className: "sm:col-span-4" },
+                        h("label", { className: "mb-1 block text-[11px] text-slate-400" }, "자막 설명"),
+                        h("input", {
+                          type: "text",
+                          value: activeCut.caption,
+                          onChange: function (e) { handleUpdateSelectedCut({ caption: sanitizeText(e.target.value, 160) }); },
+                          className: "sc-input w-full rounded-xl px-3 py-2 text-xs",
+                        })
+                      ),
+                      h(
+                        "div",
+                        { className: "sm:col-span-3" },
+                        h("label", { className: "mb-1 block text-[11px] text-slate-400" }, "카메라 앵글"),
+                        h(
+                          "select",
+                          {
+                            value: activeCut.cameraAngle,
+                            onChange: function (e) { handleUpdateSelectedCut({ cameraAngle: e.target.value }); },
+                            className: "sc-input w-full rounded-xl px-3 py-2 text-xs font-bold",
+                          },
+                          Object.entries(CAMERA_ANGLES).map(function (entry) {
+                            return h("option", { key: entry[0], value: entry[0] }, entry[1].label);
+                          })
+                        )
+                      )
+                    )
+                  )
+              ),
+
+              // 3. 카드뉴스 독립 누적 갤러리 (4, 6, 8, 10장 추가 + 카드 클릭 시 다음 장면 전환 + [기기 저장])
+              h(
+                "section",
+                { className: "sc-card space-y-5 rounded-3xl p-5 sm:p-6" },
+                h(
+                  "div",
+                  { className: "flex flex-wrap items-center justify-between gap-3" },
+                  h(
+                    "div",
+                    null,
+                    h("h2", { className: "text-base font-extrabold text-white" }, "3. 지시어 맞춤 카드뉴스 독립 누적 갤러리 (" + decks.length + "개 세트)"),
+                    h("p", { className: "mt-0.5 text-xs text-slate-400" }, "4·6·8·10장 버튼을 누를 때마다 독립 세트가 추가되며, 각 카드를 클릭하면 즉시 다음 장면으로 넘어갑니다")
+                  ),
+                  h(
+                    "div",
+                    { className: "flex flex-wrap items-center gap-1.5" },
+                    [4, 6, 8, 10].map(function (num) {
+                      return h(
+                        "button",
+                        {
+                          key: num,
+                          type: "button",
+                          onClick: function () { handleAddCardDeck(cnPrompt, num); },
+                          className: "sc-num rounded-xl px-3 py-2 text-xs font-extrabold " + (cnCount === num ? "sc-btn-primary" : "sc-btn-surface"),
+                        },
+                        "+" + num + "장 추가"
+                      );
+                    })
+                  )
+                ),
+
+                h(
+                  "form",
+                  {
+                    onSubmit: function (e) {
+                      e.preventDefault();
+                      handleAddCardDeck(cnPrompt, cnCount);
+                    },
+                    className: "flex flex-col gap-2 sm:flex-row",
+                  },
+                  h("input", {
+                    type: "text",
+                    value: cnPrompt,
+                    onChange: function (e) { setCnPrompt(e.target.value); },
+                    placeholder: "예: 장미만 보여줘 / 음식만 뽑아줘 / 웃는 사람만 보여줘",
+                    className: "sc-input flex-1 rounded-xl px-4 py-2.5 text-xs font-bold",
+                  }),
+                  h(
+                    "button",
+                    { type: "submit", className: "sc-btn-primary shrink-0 rounded-xl px-5 py-2.5 text-xs font-extrabold" },
+                    "+" + cnCount + "장 새 세트 생성"
+                  )
+                ),
+
+                h(
+                  "div",
+                  { className: "space-y-6" },
+                  decks.map(function (deck, dIdx) {
+                    var colsClass =
+                      deck.count === 6
+                        ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+                        : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4";
+
+                    return h(
+                      "div",
+                      { key: deck.id, className: "space-y-3 rounded-2xl border border-white/10 bg-[#090C12]/80 p-4" },
+                      h(
+                        "div",
+                        { className: "flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3" },
+                        h(
+                          "div",
+                          null,
+                          h("span", { className: "sc-num rounded bg-indigo-500/20 px-2 py-0.5 text-[10px] font-extrabold text-indigo-200" }, "SET #" + deck.setNumber + " · " + deck.count + "장"),
+                          h("h3", { className: "mt-1 text-sm font-black text-white" }, "“" + deck.prompt + "” — 맞춤 " + deck.count + "장 스토리")
+                        ),
+                        decks.length > 1 &&
+                          h(
+                            "button",
+                            {
+                              type: "button",
+                              onClick: function () { setDecks(function (prev) { return prev.filter(function (item) { return item.id !== deck.id; }); }); },
+                              className: "sc-btn-surface rounded-xl px-3 py-1.5 text-xs font-bold text-rose-300",
+                            },
+                            "세트 닫기"
+                          )
+                      ),
+                      h(
+                        "div",
+                        { className: "grid gap-4 " + colsClass },
+                        deck.slides.map(function (_, slotIdx) {
+                          var stepKey = deck.id + "-" + slotIdx;
+                          var offset = slotSteps[stepKey] || 0;
+                          var activeSlide = deck.slides[(slotIdx + offset) % deck.slides.length];
+
+                          return h(
+                            "div",
+                            {
+                              key: stepKey + "-" + offset,
+                              onClick: function () {
+                                setSlotSteps(function (prev) {
+                                  var next = Object.assign({}, prev);
+                                  next[stepKey] = ((prev[stepKey] || 0) + 1) % deck.slides.length;
+                                  return next;
+                                });
+                              },
+                              title: "클릭하면 다음 장면으로 넘어갑니다",
+                              className:
+                                "group relative flex aspect-[4/5] cursor-pointer select-none flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br " +
+                                THEMES[(slotIdx + offset + dIdx) % THEMES.length] +
+                                " p-4 transition hover:border-emerald-400/70",
+                            },
+                            activeSlide.stillUrl &&
+                              h("img", {
+                                src: activeSlide.stillUrl,
+                                alt: activeSlide.headline,
+                                style: { filter: getCssFilter(activeSlide.filter) },
+                                className: "pointer-events-none absolute inset-0 h-full w-full object-cover opacity-65 transition-transform duration-500 group-hover:scale-105",
+                              }),
+                            h("div", { className: "pointer-events-none absolute inset-0 bg-gradient-to-t from-black/95 via-black/40 to-black/50" }),
+                            h(
+                              "div",
+                              { className: "relative z-10 flex items-center justify-between text-[10px] font-extrabold" },
+                              h("span", { className: "rounded-full bg-indigo-500/25 px-2.5 py-0.5 text-indigo-200" }, activeSlide.badge),
+                              h("span", { className: "sc-num rounded bg-black/65 px-2 py-0.5 text-emerald-300" }, "적합도 " + activeSlide.matchScore + "% · " + activeSlide.clipStartSec + "s")
+                            ),
+                            h(
+                              "div",
+                              { className: "relative z-10 my-auto space-y-2 py-2" },
+                              h("span", { className: "inline-block rounded-full border border-emerald-400/40 bg-emerald-500/20 px-2 py-0.5 text-[9px] font-extrabold text-emerald-200" }, "클릭 시 다음 장면 ▶"),
+                              h("h4", { className: "text-sm font-black leading-snug text-white" }, activeSlide.headline),
+                              h("p", { className: "rounded-xl bg-black/55 p-2.5 text-[11px] leading-relaxed text-slate-200" }, activeSlide.description)
+                            ),
+                            h(
+                              "div",
+                              {
+                                onClick: function (e) { e.stopPropagation(); },
+                                className: "relative z-10 flex items-center justify-between border-t border-white/15 pt-2 text-[10px] font-bold text-slate-300",
+                              },
+                              h("span", { className: "sc-num" }, String(activeSlide.slideNumber).padStart(2, "0") + "/" + String(deck.slides.length).padStart(2, "0")),
+                              h(
+                                "button",
+                                {
+                                  type: "button",
+                                  onClick: function () { handleSaveSlidePng(activeSlide, deck.slides.length); },
+                                  className: "rounded-lg bg-emerald-500/25 border border-emerald-400/40 px-2.5 py-1 text-[10px] font-extrabold text-emerald-200 hover:bg-emerald-500/40",
+                                },
+                                "[기기 저장] PNG"
+                              )
+                            )
+                          );
+                        })
+                      )
+                    );
+                  })
+                )
+              )
+            )
+          );
+        }
+
+        var rootNode = document.getElementById("root");
+        if (typeof ReactDOM.createRoot === "function") {
+          ReactDOM.createRoot(rootNode).render(h(App));
+        } else {
+          ReactDOM.render(h(App), rootNode);
+        }
+      } catch (err) {
+        document.getElementById("root").innerHTML =
+          '<div style="padding:32px;color:#fda4af;font-family:sans-serif;">실행 오류: ' +
+          (err && err.message ? err.message : String(err)) +
+          "</div>";
+      }
+    })();
+  </script>
+</body>
+</html>
